@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendário de Reservas</title>
+    <style>
+        /* Estilos CSS */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #34495e;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            display: none; /* Inicialmente oculto até o login */
+        }
+        #login-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #34495e;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            color: #ecf0f1;
+            width: 300px;
+        }
+        h1 {
+            text-align: center;
+            color: #ecf0f1;
+        }
+        .navegacao {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #3498db;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .calendario {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .calendario div {
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #ddd;
+            cursor: pointer;
+            font-weight: bold;
+            background-color: #2c3e50;
+            color: #ffffff;
+        }
+        .calendario div.desativado {
+            background-color: #34495e;
+            color: #7f8c8d;
+            cursor: not-allowed;
+        }
+        .calendario div.reservada {
+            background-color: #e74c3c;
+            cursor: not-allowed;
+        }
+        .calendario div:hover:not(.desativado):not(.reservada) {
+            background-color: #34495e;
+        }
+        .mesas-container {
+            margin-top: 20px;
+            display: none;
+        }
+        .mesas {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+        .mesa {
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #ddd;
+            cursor: pointer;
+            font-weight: bold;
+            color: #fff;
+        }
+        .mesa.disponivel {
+            background-color: #27ae60;
+        }
+        .mesa.reservada {
+            background-color: #e74c3c;
+            cursor: not-allowed;
+        }
+        .reserva-container {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #34495e;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            color: #ecf0f1;
+            width: 300px;
+        }
+        .reserva-container input {
+            padding: 10px;
+            margin: 5px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .reserva-container button {
+            margin-top: 10px;
+            width: 100%;
+        }
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+    <div id="login-container">
+        <h2>Login</h2>
+        <input type="text" id="username" placeholder="Usuário (primeiro.ultimo)">
+        <input type="password" id="password" placeholder="Senha">
+        <button id="login-button">Entrar</button>
+        <button id="cadastrar-button">Cadastrar</button>
+    </div>
+
+    <div class="container">
+        <h1>Calendário de Reservas de Mesas</h1>
+        <div class="navegacao">
+            <h2 id="mes-atual"></h2>
+        </div>
+        <div class="calendario" id="calendario">
+            <!-- O calendário será gerado dinamicamente via JavaScript -->
+        </div>
+        <div class="mesas-container" id="mesas-container">
+            <button id="voltar">&larr; Voltar</button>
+            <h2 id="dia-selecionado"></h2>
+            <div class="mesas" id="mesas">
+                <!-- As mesas serão geradas dinamicamente via JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="overlay" id="admin-overlay" style="display:none;"></div>
+    <div class="reserva-container" id="admin-container" style="display:none;">
+        <h3>Confirmação de Admin</h3>
+        <input type="text" id="admin-usuario" placeholder="Usuário admin">
+        <input type="password" id="admin-senha" placeholder="Senha">
+        <button id="confirmar-admin">Confirmar</button>
+        <button onclick="fecharAdminModal()">Cancelar</button>
+    </div>
+
+
+<!-- Tela de reserva flutuante -->
+    <div class="overlay" id="overlay"></div>
+    <div class="reserva-container" id="reserva-container">
+        <h3>Reservar Mesa</h3>
+        <p>Usuário: <span id="usuario-reserva"></span></p>
+        <p>Data: <span id="data-reserva"></span></p>
+        <input type="time" id="hora-inicio" placeholder="Hora de início">
+        <input type="time" id="hora-fim" placeholder="Hora de término">
+        <button id="confirmar-reserva">Reservar</button>
+        <button id="cancelar-reserva">Cancelar</button>
+    </div>
+
+    <script>
+        const ws = new WebSocket("ws://localhost:3000");
+
+        ws.onopen = () => {
+            console.log("Conectado ao servidor WebSocket.");
+        };
+
+        ws.onerror = (error) => {
+            console.error("Erro na conexão WebSocket:", error);
+        };
+
+        let currentDate = new Date();
+        let currentMonth = currentDate.getMonth();
+        let currentYear = currentDate.getFullYear();
+        let selectedDay = null;
+        let selectedMesa = null;
+        let reservas = [];
+        let currentUser = null;
+
+        const loginContainer = document.getElementById("login-container");
+        const usernameInput = document.getElementById("username");
+        const passwordInput = document.getElementById("password");
+        const loginButton = document.getElementById("login-button");
+        const cadastrarButton = document.getElementById("cadastrar-button");
+        const container = document.querySelector(".container");
+
+        const calendario = document.getElementById("calendario");
+        const mesAtualElement = document.getElementById("mes-atual");
+        const mesasContainer = document.getElementById("mesas-container");
+        const mesasElement = document.getElementById("mesas");
+        const diaSelecionadoElement = document.getElementById("dia-selecionado");
+        const reservaContainer = document.getElementById("reserva-container");
+        const overlay = document.getElementById("overlay");
+        const usuarioReservaElement = document.getElementById("usuario-reserva");
+        const dataReservaElement = document.getElementById("data-reserva");
+        const horaInicioInput = document.getElementById("hora-inicio");
+        const horaFimInput = document.getElementById("hora-fim");
+        const confirmarReservaButton = document.getElementById("confirmar-reserva");
+        const cancelarReservaButton = document.getElementById("cancelar-reserva");
+        const voltarButton = document.getElementById("voltar");
+
+        function renderCalendario() {
+            calendario.innerHTML = "";
+            mesAtualElement.textContent = `${currentMonth + 1}/${currentYear}`;
+            const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+            const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
+            const daysInMonth = lastDayOfMonth.getDate();
+            const today = new Date();
+            const isCurrentMonth = currentMonth === today.getMonth() && currentYear === today.getFullYear();
+
+            for (let i = 1; i <= daysInMonth; i++) {
+                const dayElement = document.createElement("div");
+                dayElement.textContent = i;
+
+                if (isCurrentMonth && i < today.getDate()) {
+                    dayElement.classList.add("desativado");
+                } else {
+                    dayElement.addEventListener("click", () => mostrarMesas(i));
+                }
+
+                calendario.appendChild(dayElement);
+            }
+        }
+
+        function mostrarMesas(dia) {
+            selectedDay = dia;
+            mesasContainer.style.display = "block";
+            calendario.style.display = "none";
+            diaSelecionadoElement.textContent = `Mesas para ${dia}/${currentMonth + 1}/${currentYear}`;
+
+            mesasElement.innerHTML = "";
+            for (let i = 1; i <= 50; i++) {
+                const mesaElement = document.createElement("div");
+                mesaElement.textContent = `Mesa ${i}`;
+                mesaElement.classList.add("mesa");
+
+                const diaFormatado = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+                const reserva = reservas.find((r) => {
+                    return r.mesa == i && r.dia === diaFormatado;
+                });
+
+                if (reserva) {
+                    mesaElement.classList.add("reservada");
+                    mesaElement.title = `Reservada por ${reserva.nome}\nDe ${reserva.hora_inicio} até ${reserva.hora_fim}`;
+                    mesaElement.addEventListener("click", () => abrirCancelamentoReserva(i, reserva));
+                } else {
+                    mesaElement.classList.add("disponivel");
+                    mesaElement.addEventListener("click", () => abrirReserva(i));
+                }
+
+                mesasElement.appendChild(mesaElement);
+            }
+        }
+
+        function abrirReserva(mesa) {
+            selectedMesa = mesa;
+            usuarioReservaElement.textContent = currentUser.username;
+            dataReservaElement.textContent = `${selectedDay}/${currentMonth + 1}/${currentYear}`;
+            reservaContainer.style.display = "block";
+            overlay.style.display = "block";
+        }
+
+        function confirmarReserva() {
+            const horaInicio = horaInicioInput.value;
+            const horaFim = horaFimInput.value;
+
+            if (!horaInicio || !horaFim) {
+                alert("Preencha todos os campos!");
+                return;
+            }
+
+            const dataReserva = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+
+            const reservaData = {
+                type: "reservar",
+                dia: dataReserva,
+                mesa: selectedMesa,
+                nome: currentUser.username,
+                horaInicio,
+                horaFim,
+                userId: currentUser.username
+            };
+
+            console.log("Enviando reserva:", reservaData);
+            ws.send(JSON.stringify(reservaData));
+        }
+
+        function fecharReserva() {
+            reservaContainer.style.display = "none";
+            overlay.style.display = "none";
+            horaInicioInput.value = "";
+            horaFimInput.value = "";
+        }
+
+        
+function abrirCancelamentoReserva(mesa, reserva) {
+    document.getElementById("admin-overlay").style.display = "block";
+    document.getElementById("admin-container").style.display = "block";
+
+    document.getElementById("confirmar-admin").onclick = () => {
+        const usuario = document.getElementById("admin-usuario").value;
+        const senha = document.getElementById("admin-senha").value;
+
+        if (usuario === "admin" && senha === "marelli@25") {
+            const cancelamentoData = {
+                type: "cancelar-reserva",
+                id: reserva.id
+            };
+            ws.send(JSON.stringify(cancelamentoData));
+            fecharAdminModal();
+        } else {
+            alert("Credenciais incorretas.");
+        }
+    };
+}
+
+function fecharAdminModal() {
+    document.getElementById("admin-overlay").style.display = "none";
+    document.getElementById("admin-container").style.display = "none";
+    document.getElementById("admin-usuario").value = "";
+    document.getElementById("admin-senha").value = "";
+}
+
+
+        voltarButton.addEventListener("click", () => {
+            mesasContainer.style.display = "none";
+            calendario.style.display = "grid";
+        });
+
+        loginButton.addEventListener("click", () => {
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+
+            if (!username || !password) {
+                alert("Preencha todos os campos!");
+                return;
+            }
+
+            const loginData = {
+                type: "login",
+                username,
+                password
+            };
+
+            console.log("Enviando login:", loginData);
+            ws.send(JSON.stringify(loginData));
+        });
+
+        cadastrarButton.addEventListener("click", () => {
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+
+            if (!username || !password) {
+                alert("Preencha todos os campos!");
+                return;
+            }
+
+            const cadastroData = {
+                type: "cadastrar",
+                username,
+                password
+            };
+
+            console.log("Enviando cadastro:", cadastroData);
+            ws.send(JSON.stringify(cadastroData));
+        });
+
+        ws.onmessage = (event) => {
+            console.log("Mensagem recebida do servidor:", event.data);
+            const data = JSON.parse(event.data);
+
+            if (data.type === "login-success") {
+                currentUser = data.user;
+                loginContainer.style.display = "none";
+                container.style.display = "block";
+                renderCalendario();
+            } else if (data.type === "cadastro-success") {
+                alert("Cadastro realizado com sucesso!");
+            } else if (data.type === "erro") {
+                alert(data.mensagem);
+            } else if (data.type === "update") {
+        console.log("Atualizando visualização de mesas com novas reservas...");
+                reservas = data.reservas || [];
+
+                fecharReserva();
+
+                if (selectedDay !== null) {
+                    mostrarMesas(selectedDay);
+                } else {
+                    renderCalendario();
+                }
+            }
+        };
+
+        confirmarReservaButton.addEventListener("click", confirmarReserva);
+        cancelarReservaButton.addEventListener("click", fecharReserva);
+
+        renderCalendario();
+    </script>
+</body>
+</html>
