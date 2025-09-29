@@ -30,3 +30,5 @@ Atualização em tempo real para todos os usuários no sistema conectados na red
 
 Se você conhece alguma empresa que precisa organizar esse tipo de logística, fico feliz em compartilhar ou adaptar a solução!
 </p>
+
+<a href="https://www.linkedin.com/posts/ricardo-moura-861a87b3_nodejs-websocket-sqlite-activity-7316520757365239808-Rd2p?utm_source=share&utm_medium=member_desktop&rcm=ACoAABgvpAkBxO0vEYB_mpPk2Q7ZJB5vHuTgPzc">link do video para ver melhor <a>
